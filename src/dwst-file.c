@@ -270,8 +270,9 @@ typedef struct inline_info
 } inline_info;
 
 // find the calling-location of inlined functions
-static int findInlined( Dwarf_Debug dbg,Dwarf_Die die,inline_info *cuInfo )
+static int findInlined( Dwarf_Debug dbg,Dwarf_Die die,void *context )
 {
+  inline_info *cuInfo = context;
   Dwarf_Half tag;
   if( dwarf_tag(die,&tag,NULL)!=DW_DLV_OK ||
       (tag!=DW_TAG_inlined_subroutine &&
@@ -554,7 +555,7 @@ int dwstOfDwarfDebugExt(Dwarf_Debug dbg, Dwarf_Addr imageBase_dbg,
               files,fileCount,callbackFunc,callbackFuncW,callbackContext,
               ptrOrig,(int)srcfileno+cuInfo->fileno_offs,lineno,columnno,
               cuInfo->fileno_offs };
-            walkChildren( dbg,die,(ChildWalker*)findInlined,&ii );
+            walkChildren( dbg,die,findInlined,&ii );
           }
           else
             dwarf_callback( callbackFunc,callbackFuncW,ptrOrig,name,nameW,
