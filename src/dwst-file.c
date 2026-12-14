@@ -280,6 +280,7 @@ typedef struct inline_info
   uint64_t ptrOrig;
   int fileno,lineno,columnno;
   int fileno_offs;
+  int reported;
 } inline_info;
 
 // find the calling-location of inlined functions
@@ -381,6 +382,7 @@ static int findInlined( Dwarf_Debug dbg,Dwarf_Die die,void *context )
     dwarf_callback( cuInfo->callbackFunc,cuInfo->callbackFuncW,
         cuInfo->ptr - low,cuInfo->files[cuInfo->fileno],NULL,
         cuInfo->lineno,funcname,cuInfo->callbackContext,cuInfo->columnno );
+    cuInfo->reported = 1;
 
     if( funcname )
       dwarf_dealloc( dbg,funcname,DW_DLA_STRING );
@@ -516,6 +518,7 @@ int dwstOfDwarfDebugExt(Dwarf_Debug dbg, Dwarf_Addr imageBase_dbg,
         Dwarf_Unsigned srcfileno = 0;
         Dwarf_Unsigned lineno = 0;
         Dwarf_Unsigned columnno = 0;
+        Dwarf_Addr lineAddr = 0;
         if( lines )
         {
           int c;
@@ -538,6 +541,7 @@ int dwstOfDwarfDebugExt(Dwarf_Debug dbg, Dwarf_Addr imageBase_dbg,
               continue;
             }
 
+            lineAddr = prevAdd;
             dwarf_line_srcfileno( lines[c-1],&srcfileno,NULL );
             dwarf_lineno( lines[c-1],&lineno,NULL );
             dwarf_lineoff_b( lines[c-1],&columnno,NULL );
@@ -567,8 +571,16 @@ int dwstOfDwarfDebugExt(Dwarf_Debug dbg, Dwarf_Addr imageBase_dbg,
             inline_info ii = { ptr,cuInfo->base,
               files,fileCount,callbackFunc,callbackFuncW,callbackContext,
               ptrOrig,(int)srcfileno+cuInfo->fileno_offs,lineno,columnno,
-              cuInfo->fileno_offs };
+              cuInfo->fileno_offs,0 };
             walkChildren( dbg,die,findInlined,&ii );
+
+            // Without a DIE for the function (e.g., for those Clang's
+            // -gline-tables-only emits none for, as nothing was inlined into
+            // them), report the line table's location, with no name
+            if( !ii.reported )
+              dwarf_callback( callbackFunc,callbackFuncW,
+                  ptr - lineAddr,files[ii.fileno],NULL,
+                  ii.lineno,NULL,callbackContext,ii.columnno );
           }
           else
             dwarf_callback( callbackFunc,callbackFuncW,ptrOrig,name,nameW,
