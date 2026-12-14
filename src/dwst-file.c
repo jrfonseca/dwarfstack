@@ -68,8 +68,22 @@ static int dwarf_ranges( Dwarf_Debug dbg,Dwarf_Die die,Dwarf_Half *version,
   int res = dwarf_attr( die,DW_AT_ranges,&range_attr,NULL );
   if( res!=DW_DLV_OK ) return( res );
 
-  Dwarf_Off range_off;
-  res = dwarf_global_formref( range_attr,&range_off,NULL );
+  // DWARF 5 refers to range lists either by offset or, as Clang does, by
+  // index (DW_FORM_rnglistx)
+  Dwarf_Half form = 0;
+  Dwarf_Unsigned range_off = 0;
+  res = dwarf_whatform( range_attr,&form,NULL );
+  if( res==DW_DLV_OK )
+  {
+    if( form==DW_FORM_rnglistx )
+      res = dwarf_formudata( range_attr,&range_off,NULL );
+    else
+    {
+      Dwarf_Off off = 0;
+      res = dwarf_global_formref( range_attr,&off,NULL );
+      range_off = off;
+    }
+  }
   if( res!=DW_DLV_OK )
   {
     dwarf_dealloc( dbg,range_attr,DW_DLA_ATTR );
@@ -89,10 +103,9 @@ static int dwarf_ranges( Dwarf_Debug dbg,Dwarf_Die die,Dwarf_Half *version,
         NULL,NULL );
   else
   {
-    Dwarf_Half theform = 0;
     Dwarf_Unsigned global_offset_of_rle_set;
     *rnghlhead = 0;
-    res = dwarf_rnglists_get_rle_head( range_attr,theform,range_off,
+    res = dwarf_rnglists_get_rle_head( range_attr,form,range_off,
         rnghlhead,rngEntriesCount,&global_offset_of_rle_set,NULL );
   }
 
