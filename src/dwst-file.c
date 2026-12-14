@@ -214,6 +214,23 @@ static int dwarf_name_of_func( Dwarf_Debug dbg,Dwarf_Die die,
       }
     }
   }
+#elif defined(DWST_LINKAGE_NAME)
+  // The C++ mangled name, for the caller to demangle as it wishes.  Other
+  // linkage names, such as i686's decorated _WinMain@16, aren't wanted.
+  Dwarf_Attribute linkage_attr;
+  if( dwarf_attr(die,DW_AT_linkage_name,&linkage_attr,NULL)==DW_DLV_OK ||
+      dwarf_attr(die,DW_AT_MIPS_linkage_name,&linkage_attr,NULL)==DW_DLV_OK )
+  {
+    res = dwarf_formstring( linkage_attr,&local_funcname,NULL );
+
+    dwarf_dealloc( dbg,linkage_attr,DW_DLA_ATTR );
+
+    if( res==DW_DLV_OK && strncmp(local_funcname,"_Z",2)==0 )
+    {
+      *funcname = local_funcname;
+      return( DW_DLV_OK );
+    }
+  }
 #else
   (void)dbg;
 #endif
