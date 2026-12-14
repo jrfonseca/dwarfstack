@@ -583,7 +583,7 @@ int dwstOfDwarfDebugExt(Dwarf_Debug dbg, Dwarf_Addr imageBase_dbg,
         {
           found_ptr = 1;
 
-          if( (int)srcfileno+cuInfo->fileno_offs<=fileCount )
+          if( (int)srcfileno+cuInfo->fileno_offs<fileCount )
           {
             inline_info ii = { ptr,cuInfo->base,
               files,fileCount,callbackFunc,callbackFuncW,callbackContext,
